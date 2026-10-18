@@ -12,27 +12,27 @@ void CongestionControl::reset()
     timer.restart();
 }
 
-void CongestionControl::update(CongestionControlInput ipt){
+void CongestionControl::update(CongestionControlInput input){
     //仅用于测试！！！
     {
-        output.rate=1000;
+        output.rate=1500;
         return;
     }
     
-    input=ipt;
+    // input=ipt;
     ++output.stateKeep;
     
     //算法
-    if(ipt.rtt<output.dbase) output.dbase=ipt.rtt;
-    if(ipt.rtt>output.dwindowmax) output.dwindowmax=ipt.rtt;
+    if(input.rtt<output.dbase) output.dbase=input.rtt;
+    if(input.rtt>output.dwindowmax) output.dwindowmax=input.rtt;
     //计算尾丢
     QList<quint32> tl;//尾丢
     {
-        int last=ipt.end-1;
-        tl.resize(ipt.loss.size());//先用最大大小
+        int last=input.end-1;
+        tl.resize(input.loss.size());//先用最大大小
         auto data=tl.data();//性能优化
         quint32 idx=0;
-        for(auto it=ipt.loss.crbegin();it!=ipt.loss.crend();it++){
+        for(auto it=input.loss.crbegin();it!=input.loss.crend();it++){
             auto i=*it;
             if(last-i < MAX_DROPTAIL_DIFFERENCE){
                 // tl.prepend(*it);

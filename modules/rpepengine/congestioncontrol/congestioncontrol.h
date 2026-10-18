@@ -134,7 +134,7 @@ public:
     constexpr static const double DRAIN_MIN_RATE_FRAC = 0.25;
     constexpr static const double DCONG_EWMA = 0.8;
 private:
-    CongestionControlInput input;
+    // CongestionControlInput input;
     CongestionControlOutput output;
     QElapsedTimer timer;
 };

@@ -863,12 +863,51 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
     QSet<chunkid_t> tqSet;
     // ccinput.totalChunks=transferBuf.size()-1;
     // QElapsedTimer lastReportTimer;
-    QTimer reportReceiveTimer;
+    // QTimer reportReceiveTimer;
+    QDeadlineTimer reportReceiveDeadlineTimer(5000);
     int reportLossCount = 0;
     chunkid_t lastReportEnd = 0;//上次收到Report的end
     bool isReportEchoSent = false;//当前repot的echo是否已经发送
+    QDeadlineTimer transferWatchdogDeadlineTimer(TRANSFER_WATCHDOG_TIMEOUT);
+    //性能分析
+#define PF 1
+#if PF
+    QElapsedTimer perfTm;
+    QBuffer perf;
+    perf.open(QIODevice::ReadWrite);
+    auto _perfStart = [&]{
+        perf.write("取i,出队,移除tqSet,速率序列化,读取transferBuf,包拼接处理,send调用,记录ccinput,延时,事件循环\n");
+        perfTm.start();
+    };
+    auto _perfData = [&]{
+        perf.write(QString::number(perfTm.nsecsElapsed()/1e3).toUtf8()+",");
+        perfTm.restart();
+    };
+    auto _perfEndLine = [&]{
+        perf.write("\n");
+    };
+    auto _perfEnd = [&]{
+        QFile f("performance/perf.csv");
+        f.open(QFile::WriteOnly);
+        perf.seek(0);
+        f.write(perf.readAll());
+        f.close();
+        perf.close();
+    };
+#define perfStart _perfStart
+#define perfData _perfData
+#define perfEndLine _perfEndLine
+#define perfEnd _perfEnd
+#else
+#define perfStart
+#define perfData
+#define perfEndLine
+#define perfEnd
+#endif
+#undef PF
     auto conn = connect(this,&RpepEngine::reportReceived,&useless,[&](ReportMessageHeader report,QList<chunkid_t> loss){//随便用一个uselessc的变量管理生命周期
-        transferWatchdog.stop();transferWatchdog.start();//重置看门狗
+        // transferWatchdog.stop();transferWatchdog.start();//重置看门狗
+        transferWatchdogDeadlineTimer.setRemainingTime(TRANSFER_WATCHDOG_TIMEOUT);
         // ndb<<"Report received. loss="<<loss;
         // if(!std::is_sorted(loss.begin(),loss.end())){
         //     std::sort(loss.begin(),loss.end());
@@ -889,6 +928,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
         //     }
         // }
         //性能优化 性能筛查通过，中性能50us
+        QElapsedTimer tmpPerfTimer;tmpPerfTimer.start();
         QList<chunkid_t> retransferList;
         retransferList.resize(loss.size());
         qsizetype retransferSize=0;
@@ -916,7 +956,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
         }
         retransferList.resize(retransferSize);
         tq.insert(tq.begin(),retransferList.cbegin(),retransferList.cend());
-        
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"1 "<<us;tmpPerfTimer.restart();}
         //从此到结束存在性能问题（已解决）
         ccinput.loss=loss;
         if(report.isRttAvailable)ccinput.rtt=timer.nsecsElapsed()/1.e6-ccinput.elapsedTimes.value(report.lastReceive);//此处elapsedTimes的性能问题已解决
@@ -932,28 +972,37 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
                                                            :report.deliverRate*DELIVER_RATE_EWMA_WEIGHT+ccinput.deliverRate*(1-DELIVER_RATE_EWMA_WEIGHT);
             
         }
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"2 "<<us;tmpPerfTimer.restart();}
         //调用
         cc.update(ccinput);
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"3 "<<us;tmpPerfTimer.restart();}
         ccoutput=cc.getOutput();
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"4 "<<us;tmpPerfTimer.restart();}
         //更新信号
         //性能存疑，但不是瓶颈
         emit congestionControlInfoUpdated(ccinput,ccoutput);
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"5 "<<us;tmpPerfTimer.restart();}
         ccinput.lastEnd=ccinput.end;
         ccinput.lastSend=ccinput.chunkId;
         // reportReceiveTimer.stop();
-        reportReceiveTimer.start(MAX_SAFE_NOSEND * MAX_REPORT_OFFSET / qMin(ccoutput.rate,ccinput.deliverRate>2?ccinput.deliverRate:ccoutput.rate) * 1000 + qMax(ccoutput.dcong,ccinput.rtt));
+        reportReceiveDeadlineTimer.setRemainingTime(MAX_SAFE_NOSEND * MAX_REPORT_OFFSET / qMin(ccoutput.rate,ccinput.deliverRate>2?ccinput.deliverRate:ccoutput.rate) * 1000 + qMax(ccoutput.dcong,ccinput.rtt));
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"6 "<<us;tmpPerfTimer.restart();}
         reportLossCount=0;
         if(report.lastReceive>lastReportEnd){
             lastReportEnd=report.lastReceive;
             isReportEchoSent=false;
         }
+        // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"7 "<<us;tmpPerfTimer.restart();}
+        ccinput.elapsedTimes.remove(report.start-2);//淘汰过期的旧值,start只不过是给旧的值多一点存活的空间
+        ccinput.elapsedTimes.remove(report.start-1);
     });
     // connect(this,&RpepEngine::transferAborted,&cc,[&isAborted]{isAborted=true;});//侦测是否中断。随便绑定一个同作用域的QObject//已在开头添加
     connect(&transferWatchdog,&QTimer::timeout,&cc,[this]{abortTransfer();});
-    connect(&reportReceiveTimer,&QTimer::timeout,this,[&]{
+    auto reportReceiveTimerSlotChecker = ([&]{
+        if(!reportReceiveDeadlineTimer.hasExpired())return;
         if(state!=State::Transferring){
             ncritical<<"state="<<(int)state;
-            reportReceiveTimer.stop();//停止以防重新触发
+            reportReceiveDeadlineTimer.setRemainingTime(-1);//停止以防重新触发
             return;
         }
         reportLossCount++;
@@ -962,7 +1011,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
         auto co = ccoutput;
         co.stateKeep=-1234;//用来做区分，不是真正的拥塞控制运行
         emit congestionControlInfoUpdated(ccinput,co);
-        reportReceiveTimer.stop();
+        reportReceiveDeadlineTimer.setRemainingTime(-1);
         if(reportLossCount>=5){//阻塞等待Report
             bool succeeded=false;
             for(int i=0;i<5;i++){
@@ -986,7 +1035,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
                 ncritical<<"客户端"<<getStringByDeviceId(dst)<<"下线"; //#####错误待处理！！！！！#####
             }
         }
-        reportReceiveTimer.start(MAX_SAFE_NOSEND * MAX_REPORT_OFFSET / qMin(ccoutput.rate,ccinput.deliverRate) * 1000 + qMax(ccoutput.dcong,ccinput.rtt));
+        reportReceiveDeadlineTimer.setRemainingTime(MAX_SAFE_NOSEND * MAX_REPORT_OFFSET / qMin(ccoutput.rate,ccinput.deliverRate) * 1000 + qMax(ccoutput.dcong,ccinput.rtt));
     });
     for(int i=0;i<transferTotalSize;i++){
         tq.push_back(i);
@@ -999,6 +1048,8 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
     auto sendUntilTqIsEmpty = [&]{
         cc.reset();
         QElapsedTimer delayTimer;delayTimer.start();
+        transferWatchdog.stop();
+        // transferWatchdogDeadlineTimer.setRemainingTime(-1);
         while(!tq.empty()){
             if(isAborted){
                 ninfo<<"传输被强制终止";
@@ -1010,11 +1061,15 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
                 return;
             }
             QElapsedTimer tmpTimer;tmpTimer.start();
+            perfData();
             int i=tq.front();
+            perfData();
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"1"<<us;tmpTimer.restart();}
             tq.pop_front();
+            perfData();
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"2"<<us;tmpTimer.restart();}
             tqSet.remove(i);
+            perfData();
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"3"<<us;tmpTimer.restart();}
             // ccinput.chunkId=i;
             //转换rate
@@ -1024,7 +1079,9 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
             db=::qToBigEndian(db);
             memcpy(tmp,&db,sizeof(double));
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"3.1"<<us;tmpTimer.restart();}
+            perfData();
             QByteArray data=transferBuf.read(i);
+            perfData();
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"4"<<us;tmpTimer.restart();}
             if(i==transferTotalSize-1){//最后一个包特殊处理
                 auto ls = data.size();
@@ -1042,24 +1099,34 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
                 isReportEchoSent=true;
             }
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"5"<<us;tmpTimer.restart();}
+            perfData();
             send(data/*transferBuf[i]*//*+QByteArray(tmp,sizeof(double))*//*+"DRAT_TP_"*/,0,dst);
+            perfData();
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"6"<<us;tmpTimer.restart();}
             // ndb<<"Data #"<<i<<" sent.";
             ccinput.chunkId = i;
             ccinput.elapsedTimes.insert(i,timer.nsecsElapsed()/1.e6);
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"7"<<us;tmpTimer.restart();}
+            perfData();
             Utils::multiDelay(qMax(0.,1000/ccoutput.rate-delayTimer.nsecsElapsed()/1e6),/*[]{QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);}*/nullptr);
+            perfData();
             delayTimer.restart();
             QApplication::processEvents(QEventLoop::ExcludeUserInputEvents,100);
+            reportReceiveTimerSlotChecker();
+            if(transferWatchdogDeadlineTimer.hasExpired())abortTransfer();
             // ndb<<"rate:"<<ccoutput.rate;
-            
+            perfData();
+            perfEndLine();
             //性能测量工具
             // QElapsedTimer tmpPerfTimer;tmpPerfTimer.start();
             // auto usecs = tmpPerfTimer.nsecsElapsed()/1.e3; if(usecs>/*50*/10){ndb<<"Performance microseconds:"<<usecs;}
         }
+        transferWatchdog.start();
     };
     
+    perfStart();
     sendUntilTqIsEmpty();
+    perfEnd();
     if(isAborted){
         return Result();
     }
