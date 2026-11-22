@@ -1413,10 +1413,12 @@ void RpepEngine::onCommunicationReadyRead(){
                 double time = globalTimer.nsecsElapsed()/1e6;
                 auto it = receivingSnapshots.find(echo);
                 if(it!=receivingSnapshots.constEnd()){
-                    double deltaDelivered = delivered-it->first;
+                    double deltaDelivered = delivered-it->first + 1;
                     double deltaTime = time-it->second;
-                    receivingDeliverRate = deltaDelivered/deltaTime*1000;
-                    ndb<<"deliverRate:"<<deltaDelivered<<"/"<<deltaTime<<"="<<receivingDeliverRate;
+                    if(deltaTime>0){
+                        receivingDeliverRate = deltaDelivered/deltaTime*1000;
+                        // ndb<<"deliverRate:"<<deltaDelivered<<"/"<<deltaTime<<"="<<receivingDeliverRate;
+                    }
                     receivingSnapshots.erase(it);
                 }
             }
