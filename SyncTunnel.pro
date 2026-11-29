@@ -41,7 +41,8 @@ SOURCES += \
     modules/signalling/signalling.cpp \
     modules/storage/storage.cpp \
     modules/transmissionengine/transmissionengine.cpp \
-    viewmodel.cpp
+    viewmodel.cpp \
+    wrappedqapplication.cpp
 
 HEADERS += \
     ../../libary/Qt-AES/qaesencryption.h \
@@ -69,7 +70,8 @@ HEADERS += \
     modules/storage/storage.h \
     modules/transmissionengine/transmissionengine.h \
     passport.h \
-    viewmodel.h
+    viewmodel.h \
+    wrappedqapplication.h
 
 FORMS += \
     dialog_remotefile.ui \
@@ -120,6 +122,17 @@ DEFINES += NNPYRO_COLORFULCON   #控制台彩色输出
 # debug:QMAKE_LFLAGS += -fsanitize=address
 debug:QT+=testlib
 # debug:DEFINES += NNPYRO_PERFORMANCE_ANALYSIS  #性能分析，本身就会拖累一部分性能
+
+# Tracy
+TRACY_DIR = D:/nnpyro/cpp/QT/SyncTunnel/libary/tracy-master/tracy-master/public
+INCLUDEPATH += $$TRACY_DIR
+SOURCES += $$TRACY_DIR/TracyClient.cpp
+DEFINES += TRACY_ENABLE     #开关
+win32-g++: LIBS += -lws2_32 -liphlpapi -ldbghelp -lsecur32
+
+
+
+
 
 # Default rules for deployment
 qnx: target.path = /tmp/$${TARGET}/bin

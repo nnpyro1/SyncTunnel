@@ -4,12 +4,13 @@
 #include <QSplashScreen>
 #include <QScreen>
 #include <iostream>
+#include <wrappedqapplication.h>
 
 
 int nMain(int argc, char *argv[])
 {
     // QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-    QApplication a(argc, argv);
+    WrappedQApplication a(argc, argv);
     
     //注册
     qRegisterMetaType<QList<device>>();
@@ -31,6 +32,7 @@ int nMain(int argc, char *argv[])
     
     //创建对象
     QThread workThread;
+    a.setWorkThread(&workThread);
     BusinessLogic *bl = nullptr;
 //    RUN_IN_CUSTOM_THREAD(&workThread,new BusinessLogic(nullptr););
     QObject *tmp = new QObject();

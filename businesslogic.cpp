@@ -17,6 +17,7 @@
 #include <QRandomGenerator>
 #include <QBuffer>
 #include <modules/remotecontrol/remotecontrolwidget.h>
+#include <tracy/Tracy.hpp>
 
 
 BusinessLogic::BusinessLogic(QObject *parent) : QObject(parent) ,useless(QDir().mkpath("config")) ,settings("config/settings.ini",QSettings::IniFormat){
@@ -612,7 +613,11 @@ void BusinessLogic::init(){
         }
     }
     connect(m_rpepengine,&RpepEngine::congestionControlInfoUpdated,this,[this](CongestionControl::CongestionControlInput ipt,CongestionControl::CongestionControlOutput opt){
-        emit sendInfoChanged(ipt,opt);
+        
+        {
+            ZoneScopedN("更新UI");
+            emit sendInfoChanged(ipt,opt);
+        }
 
         //输出拥塞控制日志
         // if(0)//开关，注释掉即可启用
@@ -622,6 +627,7 @@ void BusinessLogic::init(){
         if(0)
 #endif
         {
+            ZoneScopedN("输出拥塞控制调试信息");
             auto wrapCsvCell = [](const QString &text){
                 QString res = text;
                 res.replace("\"", "\"\"");
