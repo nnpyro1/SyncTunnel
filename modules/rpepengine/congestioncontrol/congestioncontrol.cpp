@@ -12,10 +12,10 @@ void CongestionControl::reset()
     timer.restart();
 }
 
-void CongestionControl::update(CongestionControlInput input){
+void CongestionControl::update(CongestionControlInput &input){
     //仅用于测试！！！
     {
-        output.rate=1500;
+        output.rate=3500;
         return;
     }
     

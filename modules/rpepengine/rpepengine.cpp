@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <algorithm>
 #include <QSignalSpy>
+#include <core/basic/ringkeyvaluemap.h>
 #ifdef Q_OS_WIN
 #include <winsock.h>
 #endif
@@ -967,7 +968,11 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
         {
             ZoneScopedNC("准备拥塞控制",0xFF8EE5EE)
             ccinput.loss=loss;
-            if(report.isRttAvailable)ccinput.rtt=timer.nsecsElapsed()/1.e6-ccinput.elapsedTimes.value(report.lastReceive);//此处elapsedTimes的性能问题已解决
+            ccinput.hasRttInfo = report.isRttAvailable&&ccinput.elapsedTimes.contains(report.lastReceive);
+            if(ccinput.hasRttInfo)ccinput.rtt=timer.nsecsElapsed()/1.e6-ccinput.elapsedTimes.valueAt(report.lastReceive);//此处elapsedTimes的性能问题已解决
+            // if(ccinput.rtt>2000){
+                // ndb<<"RTT过大 被减数"<<(ccinput.rtt=timer.nsecsElapsed()/1.e6)<<"减数"<<ccinput.elapsedTimes.valueAt(report.lastReceive)<<"lastReceive"<<report.lastReceive;
+            // }
             ccinput.start=report.start;
             ccinput.end=report.lastReceive;
             // if(lastReportTimer.isValid())ccinput.timeToLastReport=lastReportTimer.elapsed();
@@ -994,7 +999,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
         //性能存疑，但不是瓶颈
         {
             ZoneScopedNC("更新信息",0xFF8EE5EE)
-                emit congestionControlInfoUpdated(ccinput,ccoutput);
+            emit congestionControlInfoUpdated(ccinput,ccoutput);
         }
         // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"5 "<<us;tmpPerfTimer.restart();}
         ccinput.lastEnd=ccinput.end;
@@ -1008,11 +1013,11 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
             isReportEchoSent=false;
         }
         // {double us=tmpPerfTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"7 "<<us;tmpPerfTimer.restart();}
-        {
-            ZoneScopedNC("淘汰旧值",0xFF8EE5EE);
-            ccinput.elapsedTimes.remove(report.start-2);//淘汰过期的旧值,start只不过是给旧的值多一点存活的空间
-            ccinput.elapsedTimes.remove(report.start-1);
-        }
+        // {
+        //     ZoneScopedNC("淘汰旧值",0xFF8EE5EE);
+        //     ccinput.elapsedTimes.remove(report.start-2);//淘汰过期的旧值,start只不过是给旧的值多一点存活的空间
+        //     ccinput.elapsedTimes.remove(report.start-1);
+        // }
         // ccinput.elapsedTimes.remove(report.start-3);
     });
     // connect(this,&RpepEngine::transferAborted,&cc,[&isAborted]{isAborted=true;});//侦测是否中断。随便绑定一个同作用域的QObject//已在开头添加
@@ -1063,7 +1068,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
     transferWatchdog.start();
     ccinput.totalChunks=transferTotalSize;
     ccinput.lastEnd = 0;
-    ccinput.elapsedTimes.reserve(transferTotalSize*1.01);
+    ccinput.elapsedTimes.resize(16384);
     auto sendUntilTqIsEmpty = [&]{
         cc.reset();
         QElapsedTimer delayTimer;delayTimer.start();
@@ -1132,7 +1137,7 @@ Result RpepEngine::transferPreloadedData(devid_t dst){
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>50)ndb<<"6"<<us;tmpTimer.restart();}
             // ndb<<"Data #"<<i<<" sent.";
             ccinput.chunkId = i;
-            ccinput.elapsedTimes.insert(i,timer.nsecsElapsed()/1.e6);
+            ccinput.elapsedTimes.setValueAt(i,timer.nsecsElapsed()/1.e6);
             // {double us=tmpTimer.nsecsElapsed()/1e3;if(us>10)ndb<<"7"<<us;tmpTimer.restart();}
             // perfData();
             {

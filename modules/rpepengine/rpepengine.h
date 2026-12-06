@@ -83,7 +83,7 @@ signals:
     void deviceOnline(devid_t dev);                                                         //Signalling转移：设备上线
     void deviceOffline(devid_t dev);                                                        //Signalling转移：设备下线
     void externalReceived(QByteArray data,devid_t src);                                     //外部
-    void congestionControlInfoUpdated(CongestionControl::CongestionControlInput ipt,CongestionControl::CongestionControlOutput opt);
+    void congestionControlInfoUpdated(CongestionControl::CongestionControlInput &ipt,CongestionControl::CongestionControlOutput opt);
     void receivingProgressUpdated(quint32 received,quint32 total);                          //接收进度更新
     void errorOccurred(RpepEngine::Error err);                                              //错误产生
     

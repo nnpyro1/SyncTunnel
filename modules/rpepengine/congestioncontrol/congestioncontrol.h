@@ -5,6 +5,7 @@
 #include <QSet>
 #include     <general.h>
 #include <core/basic/utils.h>
+#include <core/basic/ringkeyvaluemap.h>
 
 class CongestionControl : public QObject
 {
@@ -45,10 +46,11 @@ public:
         quint32 start;
         quint32 end;
         // quint64 timeToLastReport;//距离上一个统计的时间
-        QHash<quint32,double> elapsedTimes;//多包间隔时间
+        RingKeyValueMap<double> elapsedTimes;//多包间隔时间
         quint32 lastEnd;
         quint32 lastSend;
         double deliverRate;
+        bool hasRttInfo;
         //以下是没用的
         quint32 chunkId;
         quint32 totalChunks;
@@ -86,7 +88,7 @@ public:
     };
     
     void reset();                               //重置状态
-    void update(CongestionControlInput);        //更新
+    void update(CongestionControlInput &);        //更新
     CongestionControlOutput getOutput();        //获取输出
     
     constexpr static const int MAX_DROPTAIL_DIFFERENCE = 2;

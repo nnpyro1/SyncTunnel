@@ -636,9 +636,7 @@ void BusinessLogic::init(){
             QStringList cells;
             
             // ---------------------- 0. 时间戳 ----------------------
-            auto timeIt = ipt.elapsedTimes.constFind(ipt.chunkId);
-            auto time = timeIt!=ipt.elapsedTimes.constEnd()?*timeIt:0;
-            cells << wrapCsvCell(QString::number(time));
+            // cells << wrapCsvCell(;
             // ---------------------- 1. loss 数组：空格分隔数字串 ----------------------
             QString lossStr;
             if (!ipt.loss.isEmpty())
