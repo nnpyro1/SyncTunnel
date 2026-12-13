@@ -154,7 +154,7 @@ private slots://私有槽
     void on_SPTP_ctrlMsg_received(TransmissionEngine::msg_ctrl);    //SPTP协议收到控制包
     //以上是废弃接口，以下是新版可用
     void onControlReceived(QString  key,QVariant value,devid_t src);//收到控制消息
-    void onDataReceived(QByteArray data,devid_t src);               //收到大型数据
+    void onDataReceived(FileByteArray *data,devid_t src);           //收到大型数据
     
 private://私有函数 
     QByteArray encode(const QByteArray &msg);                       //加密msg并返回密文

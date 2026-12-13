@@ -1912,7 +1912,7 @@ void RpepEngine::onPrivateControlMessageReceived(QString key, QVariant value, de
             //     ndb<<"chunk 44824 real payload size:"<<receivingBuf[44824].size();
             // }
             // ndb<<data.size();
-            emit dataReceived(receivingBuf.takeAwayWholeData().readAll(),src);
+            emit dataReceived(new FileByteArray(receivingBuf.takeAwayWholeData()),src);
             //重置状态
             // state=State::Ready;
             // receivingBuf.clear();

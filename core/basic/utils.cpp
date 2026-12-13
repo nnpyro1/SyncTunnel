@@ -295,8 +295,84 @@ void Utils::releaseFile( QByteArray msg){
 }
 
 void Utils::releaseFileCache(FileByteArray msg){
-    //####### 后续修改 ########
-    return releaseFile(msg.readAll());
+    
+    qsizetype readLineStart=0;
+    auto readLine = [&]{
+        for(qsizetype i=readLineStart;i<msg.size();i++){
+            if(msg.at(i)=='\n'){
+                QByteArray res = msg.mid(readLineStart,i-readLineStart);
+                if(res.endsWith('\n'))res.chop(1);
+                if(res.endsWith('\r'))res.chop(1);
+                readLineStart=i+1;
+                return res;
+            }
+        }
+        auto tmp = readLineStart;
+        readLineStart = msg.size();
+        return msg.mid(tmp);
+    };
+    
+    while(readLineStart<msg.size()){//循环读取
+        //        QString operation = stm.readLine();
+        QString operation = readLine();
+        
+        //解析
+        if(operation == "FILE"){//解析文件
+            QString filename = /*stm.readLine()*/readLine();//获取文件名
+            bool enableAttackCheck = true;
+            if(QFile(filename+".private.stlink").exists()){
+                QFile f(filename+".private.stlink");f.open(QFile::ReadOnly);
+                filename=QDir(f.readAll()).absolutePath();
+                enableAttackCheck=false;
+            }
+            QFile file(/*stack.top().filePath(filename)*/filename);
+            file.open(QIODevice::WriteOnly);
+            if(!file.isOpen()){
+                ninfo<<"Error:File isn't open.Details:"<<file.errorString();
+            }
+            int size = /*stm.readLine()*/readLine().toInt();
+            QByteArray value = qUncompress(msg.mid(readLineStart,size));
+            // msg = msg.mid(size);
+            readLineStart+=size;
+            //            QByteArray value = qUncompress(QByteArray::fromBase64(stm.readLine().toUtf8()));//文件内容
+            
+            //攻击检测
+            if((enableAttackCheck && !filename.startsWith("files/")) || filename.contains("..")){//路径便利攻击
+                bool f = filename.contains(".dll")||filename.contains(".exe")||filename.contains(".nprivate")||filename.contains("config.json")||filename.contains(".ini")||filename.contains(".sys");
+                bool isSystemPath = filename.contains("/Windows/") || 
+                                    filename.contains("/System/") ||
+                                    filename.contains("/etc/") ||
+                                    filename.contains("/bin/");
+                
+            }
+            else file.write(value);
+            file.close();
+            ninfo<<"释放文件"<<filename<<"大小"<<value.size();
+            //            stm.readLine();
+        }
+        
+        if(operation == "DIR"){//处理目录
+            /*QString dirName = stm.readLine();
+            
+            QDir currentDir = stack.top();
+            if(!QDir(currentDir.filePath(dirName)).exists()){
+                currentDir.mkpath(dirName);
+            }
+            
+//            stack.push(QDir(QDir(stack.top()).filePath(dirName)));*/
+            
+            //            QDir dir = stm.readLine();
+            QDir dir = QString(readLine());
+            dir.mkpath(".");
+            ninfo<<"创建目录"<<dir;
+        }
+        
+        //        if(operation == "END_DIR"){//处理目录
+        //            if(!stack.empty()){
+        //                stack.pop();
+        //            }
+        //        }
+    }
 }
 
 

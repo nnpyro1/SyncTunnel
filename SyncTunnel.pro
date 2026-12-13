@@ -27,6 +27,7 @@ SOURCES += \
     core/basic/singlewriteblockcache.cpp \
     core/basic/utils.cpp \
     core/services/schedule.cpp \
+    debug.cpp \
     dialogs/dialog_help.cpp \
     dialogs/dialog_remotefile.cpp \
     dialogs/dialog_schedule.cpp \
@@ -42,8 +43,7 @@ SOURCES += \
     modules/signalling/signalling.cpp \
     modules/storage/storage.cpp \
     modules/transmissionengine/transmissionengine.cpp \
-    viewmodel.cpp \
-    wrappedqapplication.cpp
+    viewmodel.cpp
 
 HEADERS += \
     ../../libary/Qt-AES/qaesencryption.h \
@@ -56,6 +56,7 @@ HEADERS += \
     core/basic/singlewriteblockcache.h \
     core/basic/utils.h \
     core/services/schedule.h \
+    debug.h \
     dialogs/dialog_help.h \
     dialogs/dialog_remotefile.h \
     dialogs/dialog_schedule.h \
@@ -72,8 +73,7 @@ HEADERS += \
     modules/storage/storage.h \
     modules/transmissionengine/transmissionengine.h \
     passport.h \
-    viewmodel.h \
-    wrappedqapplication.h
+    viewmodel.h
 
 FORMS += \
     dialog_remotefile.ui \
@@ -130,6 +130,7 @@ TRACY_DIR = D:/nnpyro/cpp/QT/SyncTunnel/libary/tracy-master/tracy-master/public
 INCLUDEPATH += $$TRACY_DIR
 SOURCES += $$TRACY_DIR/TracyClient.cpp
 DEFINES += TRACY_ENABLE     #开关
+DEFINES += TRACY_CALLSTACK=8
 win32-g++: LIBS += -lws2_32 -liphlpapi -ldbghelp -lsecur32
 
 

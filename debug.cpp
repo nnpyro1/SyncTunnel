@@ -1,4 +1,4 @@
-#include "wrappedqapplication.h"
+#include "debug.h"
 #include "qthread.h"
 #include <tracy/Tracy.hpp>
 #include <QMetaEnum>
@@ -22,3 +22,45 @@ bool WrappedQApplication::notify(QObject *receiver, QEvent *event){
 #endif
     return QApplication::notify(receiver,event);
 }
+
+
+#ifdef TRACY_ENABLE
+// tracy_new_delete.cpp —— 加进 SOURCES;全工程已 TRACY_ENABLE
+#include <new>
+#include <cstddef>
+
+static void *targetThread;
+void TracySetTargetThread(void *target){
+    targetThread=target;
+}
+// void* operator new(std::size_t n) {
+//     void* p = std::malloc(n ? n : 1);
+//     if (!p) throw std::bad_alloc();
+//     if(targetThread==QThread::currentThread())TracyAlloc(p, n);
+//     return p;
+// }
+// void operator delete(void* p) noexcept {
+//     if (p) { if(targetThread==QThread::currentThread())TracyFree(p); std::free(p); }
+// }
+// void* operator new[](std::size_t n) {
+//     void* p = std::malloc(n ? n : 1);
+//     if (!p) throw std::bad_alloc();
+//     if(targetThread==QThread::currentThread())TracyAlloc(p, n);
+//     return p;
+// }
+// void operator delete[](void* p) noexcept {
+//     if (p) { if(targetThread==QThread::currentThread())TracyFree(p); std::free(p); }
+// }
+// // C++20:带对齐 + sized delete
+// void* operator new(std::size_t n, std::align_val_t) {
+//     void* p = std::malloc(n ? n : 1);
+//     if (!p) throw std::bad_alloc();
+//     if(targetThread==QThread::currentThread())TracyAlloc(p, n);
+//     return p;
+// }
+// void operator delete(void* p, std::align_val_t) noexcept { if (p){ if(targetThread==QThread::currentThread())TracyFree(p); std::free(p);} }
+// void operator delete[](void* p, std::align_val_t) noexcept { if (p){ if(targetThread==QThread::currentThread())TracyFree(p); std::free(p);} }
+// void operator delete(void* p, std::size_t) noexcept { if (p){ if(targetThread==QThread::currentThread())TracyFree(p); std::free(p);} }
+// void operator delete[](void* p, std::size_t) noexcept { if (p){ if(targetThread==QThread::currentThread())TracyFree(p); std::free(p);} }
+
+#endif

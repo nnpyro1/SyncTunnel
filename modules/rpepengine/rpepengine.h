@@ -76,7 +76,7 @@ public://公有接口
     void reset();                                                                           //取消任何传输，清空所有状态，重置到Ready
     
 signals:
-    void dataReceived(QByteArray data,devid_t src);                                         //收到大数据包
+    void dataReceived(FileByteArray *data,devid_t src);                                     //收到大数据包
     void controlReceived(QString key,QVariant value,devid_t src);                           //收到控制消息
     void eventOccurred(RpepEngine::Event event,QVariantMap args = QVariantMap());           //触发事件
     void deviceUpdated();                                                                   //Signalling转移：设备列表更新

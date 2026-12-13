@@ -1446,10 +1446,12 @@ void BusinessLogic::onControlReceived(QString key, QVariant value, devid_t src){
 }
 
 
-void BusinessLogic::onDataReceived(QByteArray data, devid_t src){
-    Utils::releaseFile(data);
+void BusinessLogic::onDataReceived(FileByteArray *data, devid_t src){
+    Utils::releaseFileCache(std::move(*data));
     RUN_IN_MAIN_THREAD(playSound(QUrl("qrc:/rc/audio/file_release_successfully.wav")););
     emit businessEventOccurred(BusinessEvent::FileReceived);
+    
+    delete data;//必需手动管理生命周期
 }
 
 

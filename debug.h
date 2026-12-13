@@ -1,5 +1,5 @@
-#ifndef WRAPPEDQAPPLICATION_H
-#define WRAPPEDQAPPLICATION_H
+#ifndef DEBUG_H
+#define DEBUG_H
 
 #include <QApplication>
 
@@ -15,4 +15,8 @@ private:
     QThread *workThread;        //关注的工作线程
 };
 
-#endif // WRAPPEDQAPPLICATION_H
+
+#ifdef TRACY_ENABLE
+void TracySetTargetThread(void *);
+#endif
+#endif // DEBUG_H
